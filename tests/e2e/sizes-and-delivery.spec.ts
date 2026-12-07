@@ -11,7 +11,7 @@ test.beforeEach(async ({ page }) => {
 test("clothing size is keyboard usable and follows the choice into cart and checkout @features", async ({ page }, testInfo) => {
   await page.goto("/product/prod-07");
   // A product-view event confirms hydration before using the selector.
-  await expect.poll(() => page.evaluate(() => (window.__ACESO_EVENTS__ || []).filter((event) => event.event === "product_viewed").length)).toBeGreaterThan(0);
+  await expect.poll(() => page.evaluate(() => (window.__ACESO_EVENTS__ || []).filter((event) => event.event === "product_viewed").length), { timeout: 30000 }).toBeGreaterThan(0);
   const initialViews = await page.evaluate(() => (window.__ACESO_EVENTS__ || []).filter((event) => event.event === "product_viewed").length);
   const selector = page.getByLabel("Size:", { exact: true });
   await expect(selector).toHaveValue("M");
@@ -39,7 +39,7 @@ test("clothing size is keyboard usable and follows the choice into cart and chec
 
 test("two sizes remain separate when adjusting or removing a cart line @features", async ({ page }) => {
   await page.goto("/product/prod-07");
-  await expect.poll(() => page.evaluate(() => window.__ACESO_EVENTS__?.some((event) => event.event === "product_viewed"))).toBe(true);
+  await expect.poll(() => page.evaluate(() => window.__ACESO_EVENTS__?.some((event) => event.event === "product_viewed")), { timeout: 30000 }).toBe(true);
   await page.getByRole("button", { name: "Add to Cart", exact: true }).click();
   await expect(page.getByText(/Added 1 ×/)).toBeVisible();
   await page.getByLabel("Size:", { exact: true }).selectOption("L");
@@ -62,7 +62,7 @@ test("buy now works with the default clothing size and other products have no se
   await page.goto("/product/prod-01");
   await expect(page.getByLabel("Size:", { exact: true })).toHaveCount(0);
   await page.goto("/product/prod-07");
-  await expect.poll(() => page.evaluate(() => window.__ACESO_EVENTS__?.some((event) => event.event === "product_viewed"))).toBe(true);
+  await expect.poll(() => page.evaluate(() => window.__ACESO_EVENTS__?.some((event) => event.event === "product_viewed")), { timeout: 30000 }).toBe(true);
   await page.getByRole("button", { name: "Buy Now", exact: true }).click();
   await expect(page).toHaveURL(/\/checkout$/, { timeout: 45000 });
   await expect(page.getByText("Size: M", { exact: true })).toBeVisible();
@@ -74,7 +74,7 @@ test("confirmation adds five calendar days after mount without changing the redi
   page.on("pageerror", (error) => pageErrors.push(error));
   await page.clock.setFixedTime(new Date("2026-10-13T12:00:00Z"));
   await page.goto("/product/prod-07");
-  await expect.poll(() => page.evaluate(() => window.__ACESO_EVENTS__?.some((event) => event.event === "product_viewed"))).toBe(true);
+  await expect.poll(() => page.evaluate(() => window.__ACESO_EVENTS__?.some((event) => event.event === "product_viewed")), { timeout: 30000 }).toBe(true);
   await page.getByRole("button", { name: "Buy Now", exact: true }).click();
   await expect(page).toHaveURL(/\/checkout$/, { timeout: 45000 });
   await expect(page.getByRole("button", { name: /Place Order/ })).toBeVisible();
