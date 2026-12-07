@@ -31,6 +31,16 @@ function SearchContent() {
 
   const products: Product[] = getProducts(queryParam, categoryParam);
 
+  // DL-72: the number of products this search showed. The detector counts searches
+  // that showed none (search.results.conversion); search_performed is left unchanged.
+  useEffect(() => {
+    trackEvent("search_results_viewed", {
+      query: queryParam,
+      category: categoryParam,
+      result_count: products.length,
+    });
+  }, [queryParam, categoryParam, products.length]);
+
   const categories = [
     { id: "all", label: "All Categories" },
     { id: "electronics", label: "Electronics" },

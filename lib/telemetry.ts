@@ -24,7 +24,10 @@ export type FunnelEvent =
   | "product_viewed"
   | "add_to_cart"
   | "checkout_started"
-  | "checkout_completed";
+  | "checkout_completed"
+  // DL-72: how many products a search showed, so the detector can count searches
+  // that show nothing. Sent on its own so search_performed stays as it was.
+  | "search_results_viewed";
 
 export interface TelemetryPayload {
   [key: string]: unknown;

@@ -12,5 +12,7 @@ describe("captureOptions", () => {
   it("keeps the normal transport for events on a page that stays", () => {
     expect(captureOptions("add_to_cart")).toEqual({ send_instantly: true });
     expect(captureOptions("search_performed")).toEqual({ send_instantly: true });
+    // DL-72: sent from the search page, which stays.
+    expect(captureOptions("search_results_viewed")).toEqual({ send_instantly: true });
   });
 });
