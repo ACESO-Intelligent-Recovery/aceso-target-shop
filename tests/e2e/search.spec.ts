@@ -23,6 +23,9 @@ test("synthetic user searches for products and filters category @search", async 
   const searchInput = main.locator("input[placeholder*='Filter by keyword']");
   await searchInput.fill("headphones");
   await searchInput.press("Enter");
+  // Enter starts a client-side navigation that fetches from the server: allow it 45 s, as
+  // every other navigation wait does (DL-74, DL-75).
+  await expect(page).toHaveURL(/[?&]q=headphones/, { timeout: 45000 });
 
   // Verify filtered results (both positive and negative assertions)
   await expect(main.locator("h1")).toContainText(/headphones/i);
@@ -32,6 +35,7 @@ test("synthetic user searches for products and filters category @search", async 
   // Search for regex special characters (RE-02 defense: unescaped regex must not crash page)
   await searchInput.fill("[test");
   await searchInput.press("Enter");
+  await expect(page).toHaveURL(/[?&]q=%5Btest/, { timeout: 45000 });
   await expect(main.locator("h1")).toContainText(/\[test/);
   await expect(main.getByText("No matching products found")).toBeVisible();
   await expect(main.getByText("Wireless Noise-Canceling Headphones")).not.toBeVisible();

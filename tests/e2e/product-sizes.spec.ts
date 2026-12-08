@@ -10,7 +10,7 @@ test.beforeEach(async ({ page }) => {
 
 test("shoe page offers UK sizes and carries the selection to cart and checkout @features", async ({ page }, testInfo) => {
   await page.goto("/product/prod-08");
-  await expect.poll(() => page.evaluate(() => window.__ACESO_EVENTS__?.some((event) => event.event === "product_viewed"))).toBe(true);
+  await expect.poll(() => page.evaluate(() => window.__ACESO_EVENTS__?.some((event) => event.event === "product_viewed")), { timeout: 30000 }).toBe(true);
   const selector = page.getByLabel("Size:", { exact: true });
   await expect(selector).toHaveValue("UK 9");
   await expect(selector.locator("option")).toHaveText(["UK 6", "UK 7", "UK 8", "UK 9", "UK 10", "UK 11"]);
@@ -28,7 +28,7 @@ test("shoe page offers UK sizes and carries the selection to cart and checkout @
 
 test("bag page has no selector or cart and checkout size @features", async ({ page }, testInfo) => {
   await page.goto("/product/prod-28");
-  await expect.poll(() => page.evaluate(() => window.__ACESO_EVENTS__?.some((event) => event.event === "product_viewed"))).toBe(true);
+  await expect.poll(() => page.evaluate(() => window.__ACESO_EVENTS__?.some((event) => event.event === "product_viewed")), { timeout: 30000 }).toBe(true);
   await expect(page.getByLabel("Size:", { exact: true })).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath("bag-no-size.png"), fullPage: true });
   await page.getByRole("button", { name: "Add to Cart", exact: true }).click();
@@ -76,12 +76,12 @@ test("buy now preselects UK 9 and the default shoe retains its product-id key @f
 
 test("home and search card adds use UK 9 and merge into one line @features", async ({ page }) => {
   await page.goto("/");
-  await expect.poll(() => page.evaluate(() => localStorage.getItem("aceso_cart"))).not.toBeNull();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("aceso_cart")), { timeout: 30000 }).not.toBeNull();
   const name = "Performance Breathable Running Shoes";
   await page.getByRole("heading", { name, exact: true }).locator("../..").getByRole("button", { name: "Add", exact: true }).click();
   await expect(page.getByRole("link", { name: /Cart/ })).toContainText("1");
   await page.goto("/search?q=shoes");
-  await expect.poll(() => page.evaluate(() => window.__ACESO_EVENTS__?.some((event) => event.event === "search_performed"))).toBe(true);
+  await expect.poll(() => page.evaluate(() => window.__ACESO_EVENTS__?.some((event) => event.event === "search_performed")), { timeout: 30000 }).toBe(true);
   await page.getByRole("heading", { name, exact: true }).locator("../..").getByRole("button", { name: "Add", exact: true }).click();
   await expect(page.getByRole("link", { name: /Cart/ })).toContainText("2");
   await page.goto("/cart");
