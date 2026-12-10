@@ -42,7 +42,9 @@ export default function CheckoutPage() {
         total,
       });
     }
-  }, [items.length, subtotal, total]);
+    // Once per cart: delivery and promo changes move total but do not start a new checkout.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [items.length, subtotal]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
