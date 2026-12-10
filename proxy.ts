@@ -25,6 +25,16 @@ function apiError(status: number, code: string, message: string): NextResponse {
   return NextResponse.json({ error: { code, message } }, { status });
 }
 
+/**
+ * The host the browser asked for. Next can report nextUrl.host as
+ * localhost:<port> even when the shop is served at 127.0.0.1, so use the
+ * request's own headers: x-forwarded-host behind a reverse proxy, else Host.
+ */
+function requestHost(request: NextRequest): string {
+  const forwarded = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
+  return forwarded || request.headers.get("host") || request.nextUrl.host;
+}
+
 /** Returns a rejection for an API request that must not reach its handler, else null. */
 export function checkApiRequest(request: NextRequest): NextResponse | null {
   if (!WRITE_METHODS.has(request.method)) return null;
@@ -37,7 +47,7 @@ export function checkApiRequest(request: NextRequest): NextResponse | null {
     } catch {
       originHost = null;
     }
-    if (originHost !== request.nextUrl.host) {
+    if (originHost?.toLowerCase() !== requestHost(request).toLowerCase()) {
       return apiError(403, "cross_origin", "Requests from other sites are not allowed.");
     }
   }

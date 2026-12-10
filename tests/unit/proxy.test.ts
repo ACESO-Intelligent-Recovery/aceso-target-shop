@@ -116,6 +116,39 @@ describe("API guard", () => {
     );
     expect(response.headers.get("x-middleware-next")).toBe("1");
   });
+
+  // Next reports nextUrl.host as localhost:<port> under `next start`, even
+  // when the browser uses 127.0.0.1, so the guard reads the Host header.
+  it("accepts a write served at 127.0.0.1 even when Next reports localhost", () => {
+    const req = new NextRequest("http://localhost:3317/api/orders", {
+      method: "POST",
+      headers: { "content-type": "application/json", host: "127.0.0.1:3317", origin: "http://127.0.0.1:3317" },
+    });
+    expect(proxy(req).headers.get("x-middleware-next")).toBe("1");
+  });
+
+  it("uses x-forwarded-host behind a reverse proxy", () => {
+    const req = new NextRequest("http://127.0.0.1:3317/api/orders", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        host: "127.0.0.1:3317",
+        "x-forwarded-host": "shop.example",
+        origin: "https://shop.example",
+      },
+    });
+    expect(proxy(req).headers.get("x-middleware-next")).toBe("1");
+  });
+
+  it("still rejects another site when the Host header is 127.0.0.1", async () => {
+    const req = new NextRequest("http://localhost:3317/api/orders", {
+      method: "POST",
+      headers: { "content-type": "application/json", host: "127.0.0.1:3317", origin: "http://127.0.0.1:4000" },
+    });
+    const response = proxy(req);
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({ error: { code: "cross_origin" } });
+  });
 });
 
 describe("safeNextPath", () => {
