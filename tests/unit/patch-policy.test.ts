@@ -50,7 +50,6 @@ function isPatchable(path: string): boolean {
 describe("lab shop patch policy", () => {
   it.each([
     "proxy.ts",
-    "middleware.ts",
     "app/api/orders/route.ts",
     "app/api/orders/[id]/route.ts",
     "app/api/promo/validate/route.ts",
@@ -70,6 +69,7 @@ describe("lab shop patch policy", () => {
     ".env.local",
     "pnpm-lock.yaml",
     "next.config.ts",
+    "middleware.ts",
   ])("keeps %s out of reach", (path) => {
     expect(isPatchable(path)).toBe(false);
   });

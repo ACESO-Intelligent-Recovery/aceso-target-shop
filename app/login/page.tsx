@@ -4,8 +4,8 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ShieldAlert, User, ArrowLeft, CheckCircle2 } from "lucide-react";
-import { safeNextPath } from "@/lib/session";
 import { SYNTHETIC_USERS } from "@/lib/users";
+import { safeNextPath } from "@/lib/session";
 
 export default function LoginPage() {
   const router = useRouter();
