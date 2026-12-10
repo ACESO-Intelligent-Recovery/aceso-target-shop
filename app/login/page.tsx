@@ -21,7 +21,12 @@ export default function LoginPage() {
 
     setTimeout(() => {
       // Account pages send the shopper here with ?next=; go back there after signing in.
-      router.push(safeNextPath(new URLSearchParams(window.location.search).get("next")));
+      const next = new URLSearchParams(window.location.search).get("next");
+      if (next) {
+        router.push(safeNextPath(next));
+        return;
+      }
+      router.push("/");
     }, 600);
   };
 
