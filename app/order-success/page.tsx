@@ -73,6 +73,13 @@ function OrderSuccessContent() {
           <ArrowRight className="w-4 h-4" />
         </Link>
         <Link
+          href="/orders"
+          className="inline-flex items-center justify-center gap-1.5 bg-white border border-neutral-300 hover:bg-neutral-50 text-neutral-700 text-xs font-semibold px-4 py-2.5 rounded-xl transition"
+        >
+          <Package className="w-3.5 h-3.5 text-emerald-600" />
+          <span>Order History</span>
+        </Link>
+        <Link
           href="/"
           className="inline-flex items-center justify-center gap-1.5 bg-white border border-neutral-300 hover:bg-neutral-50 text-neutral-700 text-xs font-semibold px-4 py-2.5 rounded-xl transition"
         >
