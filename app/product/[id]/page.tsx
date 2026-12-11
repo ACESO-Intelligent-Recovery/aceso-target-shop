@@ -75,7 +75,6 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
       quantity,
       category: product.category,
     });
-    router.push("/checkout");
   };
 
   return (
