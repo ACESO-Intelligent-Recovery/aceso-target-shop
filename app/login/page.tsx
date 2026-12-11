@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ShieldAlert, User, ArrowLeft, CheckCircle2 } from "lucide-react";
 import { SYNTHETIC_USERS } from "@/lib/users";
+import { safeNextPath } from "@/lib/session";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -19,6 +20,12 @@ export default function LoginPage() {
     document.cookie = `aceso_user=${selectedUser}; path=/; max-age=86400`;
 
     setTimeout(() => {
+      // Account pages send the shopper here with ?next=; go back there after signing in.
+      const next = new URLSearchParams(window.location.search).get("next");
+      if (next) {
+        router.push(safeNextPath(next));
+        return;
+      }
       router.push("/");
     }, 600);
   };

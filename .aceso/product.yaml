@@ -36,11 +36,16 @@ patchPolicy:
     - "components/**"
     - "lib/**"
     - "hooks/**"
+    # lab-shop-v1: the request proxy (Next 16 names it proxy.ts, not
+    # middleware.ts), API routes and the saved-state layer are repairable
+    # like the rest of the shop.
+    - "proxy.ts"
+    - "app/api/**"
+    - "lib/server/**"
   deny:
     - "app/api/auth/**"
     - "lib/auth/**"
     - "lib/payments/**"
-    - "middleware.ts"
     - "drizzle/**"
     - "**/*.test.*"
     - "**/*.spec.*"

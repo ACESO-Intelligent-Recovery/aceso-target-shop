@@ -7,6 +7,9 @@ import { ShieldCheck, CreditCard, Lock, ArrowLeft, CheckCircle2 } from "lucide-r
 import { useCart } from "@/lib/cart";
 import { cartItemKey, productSize } from "@/lib/cart-items";
 import { trackEvent } from "@/lib/telemetry";
+import { useCheckoutOrder } from "@/hooks/useCheckoutOrder";
+import DeliveryMethod from "@/components/checkout/DeliveryMethod";
+import PromoCodeField from "@/components/checkout/PromoCodeField";
 
 export default function CheckoutPage() {
   const router = useRouter();
@@ -26,8 +29,9 @@ export default function CheckoutPage() {
 
   const [isProcessing, setIsProcessing] = useState(false);
 
-  const tax = subtotal * 0.08;
-  const total = subtotal + tax;
+  // Delivery, promo code and order placement live in useCheckoutOrder.
+  const checkout = useCheckoutOrder({ items, subtotal, email: formData.email, zip: formData.zip });
+  const { discount, tax, total } = checkout.price;
 
   useEffect(() => {
     if (items.length > 0) {
@@ -38,7 +42,9 @@ export default function CheckoutPage() {
         total,
       });
     }
-  }, [items.length, subtotal, total]);
+    // Once per cart: delivery and promo changes move total but do not start a new checkout.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [items.length, subtotal]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -48,10 +54,13 @@ export default function CheckoutPage() {
     e.preventDefault();
     setIsProcessing(true);
 
-    const orderId = `ORD-${Date.now().toString().slice(-6)}`;
-
-    // Simulate network processing
-    await new Promise((res) => setTimeout(res, 800));
+    // The order API assigns the order number and charges the final total.
+    const placed = await checkout.submitOrder();
+    if (!placed) {
+      setIsProcessing(false);
+      return;
+    }
+    const { orderId, total } = placed;
 
     // Track checkout_completed funnel event for PostHog (HC-1.1 verification)
     trackEvent("checkout_completed", {
@@ -64,6 +73,7 @@ export default function CheckoutPage() {
         price: it.product.price,
         quantity: it.quantity,
       })),
+      ...placed.details,
     });
 
     clearCart();
@@ -169,6 +179,8 @@ export default function CheckoutPage() {
             </div>
           </div>
 
+          <DeliveryMethod delivery={checkout.delivery} />
+
           {/* Payment Method */}
           <div className="bg-white p-6 rounded-2xl border border-neutral-200 shadow-2xs space-y-4">
             <div className="flex items-center justify-between">
@@ -249,14 +261,26 @@ export default function CheckoutPage() {
               ))}
             </div>
 
+            <PromoCodeField promo={checkout.promo} />
+
             <div className="border-t border-neutral-200 pt-3 space-y-2 text-xs">
               <div className="flex justify-between text-neutral-600">
                 <span>Subtotal</span>
                 <span>${subtotal.toFixed(2)}</span>
               </div>
+              {checkout.promo.applied && discount > 0 && (
+                <div className="flex justify-between text-emerald-700">
+                  <span>Discount ({checkout.promo.applied.code})</span>
+                  <span>-${discount.toFixed(2)}</span>
+                </div>
+              )}
               <div className="flex justify-between text-neutral-600">
                 <span>Shipping</span>
+                {checkout.delivery.shippingCost > 0 ? (
+                  <span>${checkout.delivery.shippingCost.toFixed(2)}</span>
+                ) : (
                 <span className="text-emerald-600 font-semibold">Free</span>
+                )}
               </div>
               <div className="flex justify-between text-neutral-600">
                 <span>Tax (8%)</span>
@@ -267,6 +291,12 @@ export default function CheckoutPage() {
                 <span>${total.toFixed(2)}</span>
               </div>
             </div>
+
+            {checkout.orderError && (
+              <p role="alert" className="text-xs text-red-600">
+                {checkout.orderError}
+              </p>
+            )}
 
             <button
               type="submit"
