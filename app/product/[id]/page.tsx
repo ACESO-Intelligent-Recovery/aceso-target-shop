@@ -21,7 +21,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
   const selectedSize = product ? productSize(product,
     sizeChoice?.productId === resolvedParams.id ? sizeChoice.size : undefined
   ) : undefined;
-  const addToCart = (product: Product, quantity: number) => addCartProduct(product, quantity, selectedSize, { product, quantity, size: selectedSize });
+  const addToCart = (product: Product, quantity: number) => addCartProduct(product, quantity, selectedSize, { product, quantity });
   const [quantity, setQuantity] = useState(1);
   const [addedAlert, setAddedAlert] = useState(false);
 
