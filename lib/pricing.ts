@@ -27,7 +27,8 @@ export interface PriceBreakdown {
 
 /** Decimal places of the shop's currency, as the shopper's locale writes it. */
 export function currencyDigits(locale = "en-US"): number {
-  return new Intl.NumberFormat(locale, { style: "currency", currency: CURRENCY }).resolvedOptions().maximumFractionDigits ?? 2;
+  const sample = new Intl.NumberFormat(locale, { style: "currency", currency: CURRENCY }).format(0.5);
+  return sample.split(".")[1]?.replace(/\D/g, "").length ?? 0;
 }
 
 export function roundMoney(amount: number, digits = 2): number {
