@@ -78,7 +78,7 @@ export interface PromoContext {
 }
 
 const CONDITIONS: Record<string, (threshold: string | number, context: PromoContext) => boolean> = {
-  purchased: (threshold, { purchased = 0 }) => purchased >= Number(threshold),
+  purchased: (threshold, { purchased = 0 }) => purchased >= Number((threshold as string).trim()),
 };
 
 export type PromoRejection =
