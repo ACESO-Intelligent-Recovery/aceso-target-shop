@@ -4,7 +4,7 @@ import { getStore } from "@/lib/server/store";
 export const dynamic = "force-dynamic";
 
 /** Products listed since the catalogue was built; cached until a new listing (see /api/new-arrivals). */
-const newArrivals = unstable_cache(async () => (await getStore().read()).newArrivals, ["new-arrivals"], { tags: ["catalogue"] });
+const newArrivals = unstable_cache(async () => (await getStore().read()).newArrivals, ["new-arrivals"]);
 
 export default async function NewArrivalsPage() {
   const products = await newArrivals();
