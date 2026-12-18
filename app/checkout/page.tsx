@@ -266,7 +266,7 @@ export default function CheckoutPage() {
             <div className="border-t border-neutral-200 pt-3 space-y-2 text-xs">
               <div className="flex justify-between text-neutral-600">
                 <span>Subtotal (excl. delivery and tax)</span>
-                <span>${checkout.price.subtotal.toFixed(2)}</span>
+                <span>${checkout.price.preTaxTotal.toFixed(2)}</span>
               </div>
               {checkout.promo.applied && discount > 0 && (
                 <div className="flex justify-between text-emerald-700">
