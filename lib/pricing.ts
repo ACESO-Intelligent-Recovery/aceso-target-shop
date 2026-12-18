@@ -36,7 +36,7 @@ export function roundMoney(amount: number, digits = 2): number {
 
 /** The price of one unit when the order holds `units` of this product (all sizes together). */
 export function unitPrice(product: Product, units: number): number {
-  const tiers = (BULK_PRICES[product.id] ?? []).filter((tier) => units >= tier.minQuantity);
+  const tiers = (BULK_PRICES[product.slug] ?? []).filter((tier) => units >= tier.minQuantity);
   return Math.min(product.price, ...tiers.map((tier) => tier.unitPrice));
 }
 
