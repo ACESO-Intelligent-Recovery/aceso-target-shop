@@ -155,7 +155,7 @@ export function promoDiscount(promo: Promo, subtotal: number, lines: PromoLine[]
       return 0;
     case "buy_get": {
       const units = [...lines]
-        .sort((a, b) => b.unitPrice - a.unitPrice)
+        .sort((a, b) => b.lineTotal - a.lineTotal)
         .flatMap((line) => Array<number>(line.quantity).fill(line.unitPrice));
       return units[promo.amount] ?? 0;
     }
