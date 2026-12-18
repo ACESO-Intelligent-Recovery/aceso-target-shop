@@ -99,11 +99,11 @@ export function buildLines(items: PlaceOrderRequest["items"], checkStock = false
     }
     const selected = productSize(product, size as ProductSize | undefined);
     const variant = product.variants?.find((candidate) => candidate.size === selected);
-    if (checkStock && !product.variants && quantity > product.stock) {
-      outOfStock(`Only ${product.stock} of ${product.name} left in stock.`);
-    }
-    if (checkStock && product.variants && quantity > (variant?.stock ?? 0)) {
-      outOfStock(`Only ${variant?.stock ?? 0} of ${product.name} in size ${selected} left in stock.`);
+    if (checkStock && !product.variants) {
+      if (quantity > product.stock) outOfStock(`Only ${product.stock} of ${product.name} left in stock.`);
+      if (variant && quantity > variant.stock) {
+        outOfStock(`Only ${variant.stock} of ${product.name} in size ${selected} left in stock.`);
+      }
     }
     const units = items.reduce((sum, item) => sum + (item.productId === productId ? item.quantity : 0), 0);
     const price = unitPrice(product, units);
