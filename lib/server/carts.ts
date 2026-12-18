@@ -81,7 +81,8 @@ export function setLineQuantity(store: StateStore, id: string, lineId: string, b
 
 /** DELETE: removes one line from the cart. */
 export function removeLine(store: StateStore, id: string, lineId: string): Promise<CartAnswer> {
-  return changeCart(store, id, (lines) => {
+  return changeCart(store, id, (_lines, state) => {
+    const lines = Object.values(state.carts).find((cart) => cart.some((line) => line.id === lineId)) ?? [];
     lines.splice(lineIndex(lines, lineId), 1);
     return [];
   });
