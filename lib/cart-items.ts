@@ -26,13 +26,14 @@ export interface CartItem {
 }
 
 export function productSizes(product: Product): readonly ProductSize[] {
-  return SIZE_RULES.get(product.id)?.options ?? [];
+  const options = SIZE_RULES.get(product.id)?.options ?? [];
+  return product.variants ? options.filter((size) => product.variants?.some((variant) => variant.size === size)) : options;
 }
 
 export function productSize(product: Product, size?: ProductSize): ProductSize | undefined {
   const rule = SIZE_RULES.get(product.id);
   if (!rule) return undefined;
-  return size && rule.options.includes(size) ? size : rule.defaultSize;
+  return size && productSizes(product).includes(size) ? size : rule.defaultSize;
 }
 
 export function cartItemKey(product: Product, size?: ProductSize): string {

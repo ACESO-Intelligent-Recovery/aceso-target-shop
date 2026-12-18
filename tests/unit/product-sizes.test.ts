@@ -53,7 +53,13 @@ describe("sizes by product id", () => {
     expect(saved.map((item) => item.quantity)).toEqual([2, 1, 1, 2]);
   });
 
-  it.each(["prod-06", "prod-07", "prod-09", "prod-10"])("leaves %s clothing choices and keys unchanged", (id) => {
+  it("offers only the stocked sizes of a product sold size by size", () => {
+    const hoodie = PRODUCTS.find((item) => item.id === "prod-06")!;
+    expect(productSizes(hoodie)).toEqual(["S", "M", "XL"]);
+    expect(productSize(hoodie, "L")).toBe("M");
+  });
+
+  it.each(["prod-07", "prod-09", "prod-10"])("leaves %s clothing choices and keys unchanged", (id) => {
     const product = PRODUCTS.find((item) => item.id === id)!;
     expect(productSizes(product)).toEqual(["S", "M", "L", "XL"]);
     expect(productSize(product)).toBe("M");

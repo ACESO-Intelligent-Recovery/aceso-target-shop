@@ -13,7 +13,7 @@ import {
   type OrderLine,
   type PlaceOrderRequest,
 } from "../orders";
-import { priceOrder, roundBreakdown, roundMoney } from "../pricing";
+import { currencyDigits, priceOrder, roundBreakdown, roundMoney, unitPrice } from "../pricing";
 import { getProductById } from "../products";
 import { evaluatePromo, normalizePromoCode, type PromoResult } from "../promos";
 import { isShippingMethod, quoteShipping, shippingOption } from "../shipping";
@@ -33,6 +33,7 @@ export class OrderError extends Error {
 export interface Shopper {
   sessionId: string;
   username?: string;
+  locale?: string;
 }
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -51,16 +52,7 @@ export function parsePlaceOrderRequest(body: unknown): PlaceOrderRequest {
   const { items, email, zip, shippingMethod, promoCode } = body as Record<string, unknown>;
 
   if (!Array.isArray(items) || items.length === 0) invalid("empty_order", "An order needs at least one item.");
-  if (items.length > MAX_ORDER_LINES) invalid("too_many_lines", `An order can have at most ${MAX_ORDER_LINES} lines.`);
-  const parsedItems = items.map((item, index) => {
-    const { productId, quantity, size } = (item ?? {}) as Record<string, unknown>;
-    if (typeof productId !== "string") invalid("invalid_item", `Item ${index + 1} has no productId.`);
-    if (typeof quantity !== "number" || !Number.isInteger(quantity) || quantity < 1 || quantity > MAX_LINE_QUANTITY) {
-      invalid("invalid_quantity", `Item ${index + 1} must have a quantity from 1 to ${MAX_LINE_QUANTITY}.`);
-    }
-    if (size !== undefined && typeof size !== "string") invalid("invalid_size", `Item ${index + 1} has an invalid size.`);
-    return { productId, quantity, ...(size !== undefined && { size }) };
-  });
+  const parsedItems = parseItems(items);
 
   if (typeof email !== "string" || !EMAIL_PATTERN.test(email.trim())) invalid("invalid_email", "Enter a valid email address.");
   if (typeof zip !== "string") invalid("invalid_zip", "Enter a 5-digit ZIP code.");
@@ -78,7 +70,26 @@ export function parsePlaceOrderRequest(body: unknown): PlaceOrderRequest {
   };
 }
 
-function buildLines(items: PlaceOrderRequest["items"]): OrderLine[] {
+/** Checks the items of an order or a cart. Throws OrderError(422) when one is wrong. */
+export function parseItems(items: unknown[]): PlaceOrderRequest["items"] {
+  if (items.length > MAX_ORDER_LINES) invalid("too_many_lines", `An order can have at most ${MAX_ORDER_LINES} lines.`);
+  return items.map((item, index) => {
+    const { productId, quantity, size } = (item ?? {}) as Record<string, unknown>;
+    if (typeof productId !== "string") invalid("invalid_item", `Item ${index + 1} has no productId.`);
+    if (typeof quantity !== "number" || !Number.isInteger(quantity) || quantity < 1 || quantity > MAX_LINE_QUANTITY) {
+      invalid("invalid_quantity", `Item ${index + 1} must have a quantity from 1 to ${MAX_LINE_QUANTITY}.`);
+    }
+    if (size !== undefined && typeof size !== "string") invalid("invalid_size", `Item ${index + 1} has an invalid size.`);
+    return { productId, quantity, ...(size !== undefined && { size }) };
+  });
+}
+
+function outOfStock(message: string): never {
+  throw new OrderError(409, "out_of_stock", message);
+}
+
+/** Prices the items from the catalogue; with checkStock, refuses more than is in stock. */
+export function buildLines(items: PlaceOrderRequest["items"], checkStock = false): OrderLine[] {
   return items.map(({ productId, quantity, size }) => {
     const product = getProductById(productId);
     if (!product) invalid("unknown_product", `Product ${productId} does not exist.`);
@@ -87,13 +98,22 @@ function buildLines(items: PlaceOrderRequest["items"]): OrderLine[] {
       invalid("invalid_size", `${product.name} does not come in size ${size}.`);
     }
     const selected = productSize(product, size as ProductSize | undefined);
+    const variant = product.variants?.find((candidate) => candidate.size === selected);
+    if (checkStock && !product.variants && quantity > product.stock) {
+      outOfStock(`Only ${product.stock} of ${product.name} left in stock.`);
+    }
+    if (checkStock && product.variants && quantity > (variant?.stock ?? 0)) {
+      outOfStock(`Only ${variant?.stock ?? 0} of ${product.name} in size ${selected} left in stock.`);
+    }
+    const units = items.reduce((sum, item) => sum + (item.productId === productId ? item.quantity : 0), 0);
+    const price = unitPrice(product, units);
     return {
       productId,
       name: product.name,
-      unitPrice: product.price,
+      unitPrice: price,
       quantity,
       ...(selected && { size: selected }),
-      lineTotal: roundMoney(product.price * quantity),
+      lineTotal: roundMoney(price * quantity),
     };
   });
 }
@@ -108,10 +128,15 @@ export function promoUsage(state: ShopState, code: string, email: string) {
   };
 }
 
+function purchasedBy(state: ShopState, username?: string): number {
+  if (!username) return 0;
+  return state.orders.filter((order) => order.username === username).reduce((sum, order) => sum + order.amounts.total, 0);
+}
+
 /** Whether a promo code would apply to an order of this subtotal for this email. Does not redeem it. */
 export async function checkPromo(
   store: StateStore,
-  input: { code: string; subtotal: number; email?: string },
+  input: { code: string; subtotal: number; email?: string; lines?: OrderLine[]; username?: string },
   now: Date = new Date()
 ): Promise<PromoResult> {
   const state = await store.read();
@@ -119,6 +144,8 @@ export async function checkPromo(
     subtotal: input.subtotal,
     now,
     usage: promoUsage(state, input.code, input.email ?? ""),
+    lines: input.lines,
+    purchased: purchasedBy(state, input.username),
   });
 }
 
@@ -129,7 +156,7 @@ export async function placeOrder(
   now: Date = new Date()
 ): Promise<Order> {
   const request = parsePlaceOrderRequest(body);
-  const lines = buildLines(request.items);
+  const lines = buildLines(request.items, true);
   const email = normalizeEmail(request.email);
   const quote = quoteShipping(request.zip);
   if (!quote) invalid("invalid_zip", "Enter a 5-digit ZIP code.");
@@ -145,6 +172,8 @@ export async function placeOrder(
         subtotal,
         now,
         usage: promoUsage(state, request.promoCode, email),
+        lines,
+        purchased: purchasedBy(state, shopper.username),
       });
       if (!promo.valid) throw new OrderError(409, `promo_${promo.reason}`, promo.message);
       promoCode = promo.promo.code;
@@ -162,7 +191,7 @@ export async function placeOrder(
       shipping: { method: option.method, zone: quote.zone, zip: quote.zip, businessDays: option.businessDays },
       ...(promoCode && { promoCode }),
       lines,
-      amounts: roundBreakdown(priceOrder({ subtotal, discount, shipping: shippingCost })),
+      amounts: roundBreakdown(priceOrder({ subtotal, discount, shipping: shippingCost }), currencyDigits(shopper.locale)),
     };
 
     state.nextOrderNumber += 1;

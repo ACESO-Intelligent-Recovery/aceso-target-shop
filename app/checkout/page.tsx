@@ -247,7 +247,7 @@ export default function CheckoutPage() {
             <h2 className="text-base font-bold text-neutral-900">Order Summary</h2>
 
             <div className="divide-y divide-neutral-100 max-h-60 overflow-y-auto pr-1">
-              {items.map(({ product, quantity, size }) => (
+              {items.map(({ product, quantity, size, lineTotal = product.price * quantity }) => (
                 <div key={cartItemKey(product, size)} className="py-2.5 flex justify-between items-center text-xs">
                   <div className="truncate pr-2">
                     <span className="font-semibold text-neutral-800">{product.name}</span>
@@ -255,7 +255,7 @@ export default function CheckoutPage() {
                     {productSize(product, size) && <span className="text-neutral-500 block">Size: {productSize(product, size)}</span>}
                   </div>
                   <span className="font-semibold text-neutral-900 flex-shrink-0">
-                    ${(product.price * quantity).toFixed(2)}
+                    ${lineTotal.toFixed(2)}
                   </span>
                 </div>
               ))}
@@ -265,8 +265,8 @@ export default function CheckoutPage() {
 
             <div className="border-t border-neutral-200 pt-3 space-y-2 text-xs">
               <div className="flex justify-between text-neutral-600">
-                <span>Subtotal</span>
-                <span>${subtotal.toFixed(2)}</span>
+                <span>Subtotal (excl. delivery and tax)</span>
+                <span>${checkout.price.subtotal.toFixed(2)}</span>
               </div>
               {checkout.promo.applied && discount > 0 && (
                 <div className="flex justify-between text-emerald-700">
@@ -281,6 +281,10 @@ export default function CheckoutPage() {
                 ) : (
                 <span className="text-emerald-600 font-semibold">Free</span>
                 )}
+              </div>
+              <div className="flex justify-between text-neutral-600">
+                <span>Total before tax</span>
+                <span>${checkout.price.preTaxTotal.toFixed(2)}</span>
               </div>
               <div className="flex justify-between text-neutral-600">
                 <span>Tax (8%)</span>

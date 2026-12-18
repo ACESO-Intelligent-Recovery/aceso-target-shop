@@ -1,10 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { errorResponse, handleRouteError, readJson } from "@/lib/server/http";
-import { checkPromo } from "@/lib/server/order-service";
+import { buildLines, checkPromo, parseItems } from "@/lib/server/order-service";
 import { getStore } from "@/lib/server/store";
+import { readShopper } from "@/lib/session";
 
 /**
- * POST /api/promo/validate {code, subtotal, email?}
+ * POST /api/promo/validate {code, subtotal, email?, items?}
  * Says whether a code would apply, and the discount. It does not use the code up:
  * that happens when the order is placed.
  */
@@ -25,6 +26,8 @@ export async function POST(request: NextRequest) {
       code,
       subtotal,
       ...(typeof email === "string" && { email }),
+      lines: buildLines(parseItems(Array.isArray(body?.items) ? body.items : [])),
+      username: readShopper(request.cookies).username,
     });
     if (!result.valid) {
       return NextResponse.json({ valid: false, code: result.code, reason: result.reason, message: result.message });

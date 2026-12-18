@@ -4,7 +4,7 @@ import React, { useEffect, useState, use } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Star, ShoppingBag, ArrowLeft, Check, Shield, Truck } from "lucide-react";
-import { getProductById } from "@/lib/products";
+import { BULK_PRICES, getProductById } from "@/lib/products";
 import type { Product } from "@/lib/products";
 import { productSize, productSizes, type ProductSize } from "@/lib/cart-items";
 import { useCart } from "@/lib/cart";
@@ -21,7 +21,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
   const selectedSize = product ? productSize(product,
     sizeChoice?.productId === resolvedParams.id ? sizeChoice.size : undefined
   ) : undefined;
-  const addToCart = (product: Product, quantity: number) => addCartProduct(product, quantity, selectedSize);
+  const addToCart = (product: Product, quantity: number) => addCartProduct(product, quantity, selectedSize, { product, quantity, size: selectedSize });
   const [quantity, setQuantity] = useState(1);
   const [addedAlert, setAddedAlert] = useState(false);
 
@@ -132,6 +132,9 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
             <div className="text-3xl font-black text-neutral-900">
               ${product.price.toFixed(2)}
             </div>
+            {BULK_PRICES[product.id]?.map((tier) => (
+              <p key={tier.minQuantity} className="text-sm font-semibold text-emerald-700">Buy {tier.minQuantity} or more: ${tier.unitPrice.toFixed(2)} each</p>
+            ))}
 
             <p className="text-neutral-600 text-sm leading-relaxed pt-2 border-t border-neutral-100">
               {product.description}

@@ -1,3 +1,10 @@
+import type { ProductSize } from "./cart-items";
+
+/** A size stocked on its own. */
+export type Variant = { size: ProductSize; stock: number };
+/** From minQuantity units of a product (all sizes together), each unit costs unitPrice. */
+export type BulkPrice = { minQuantity: number; unitPrice: number };
+
 export interface Product {
   id: string;
   name: string;
@@ -9,6 +16,7 @@ export interface Product {
   reviewsCount: number;
   stock: number;
   imageUrl: string;
+  variants?: Variant[];
 }
 
 export const PRODUCTS: Product[] = [
@@ -83,6 +91,7 @@ export const PRODUCTS: Product[] = [
     reviewsCount: 88,
     stock: 50,
     imageUrl: "https://images.unsplash.com/photo-1556905055-8f358a7a47b2?w=600&q=80",
+    variants: [{ size: "S", stock: 6 }, { size: "M", stock: 12 }, { size: "XL", stock: 2 }],
   },
   {
     id: "prod-07",
@@ -393,6 +402,10 @@ export function getProducts(query?: string, category?: string): Product[] {
 
   return filtered;
 }
+
+export const BULK_PRICES: Record<string, BulkPrice[]> = {
+  "prod-09": [{ minQuantity: 3, unitPrice: 79 }],
+};
 
 export function getProductById(id: string): Product | undefined {
   return PRODUCTS.find((p) => p.id === id);

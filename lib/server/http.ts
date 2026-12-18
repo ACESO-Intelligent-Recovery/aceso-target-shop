@@ -20,9 +20,9 @@ export async function readJson(request: Request): Promise<unknown> {
 
 /** The shopper behind a request. Every request through proxy.ts has a session id. */
 export function requireShopper(request: NextRequest): Shopper {
-  const { sessionId, username } = readShopper(request.cookies);
+  const { sessionId, ...shopper } = readShopper(request.cookies);
   if (!sessionId) throw new OrderError(400, "missing_session", "No shopping session; reload the page and try again.");
-  return { sessionId, ...(username && { username }) };
+  return { sessionId, ...shopper };
 }
 
 /** Turns a known OrderError into its JSON response; anything else is logged and becomes a 500. */

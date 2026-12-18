@@ -8,7 +8,7 @@ import { useCart } from "@/lib/cart";
 import { cartItemKey, productSize } from "@/lib/cart-items";
 
 export default function CartPage() {
-  const { items, updateQuantity: updateItem, removeFromCart: removeItem, clearCart, subtotal, totalCount } = useCart();
+  const { items, updateQuantity: updateItem, removeFromCart: removeItem, clearCart, subtotal, totalCount, errors } = useCart();
   const router = useRouter();
 
   // Business rule: shipping is free on every order.
@@ -55,7 +55,8 @@ export default function CartPage() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* Cart Items List */}
         <div className="lg:col-span-2 space-y-4">
-          {items.map(({ product, quantity, size }) => {
+          {errors.length > 0 && <p role="alert" className="text-xs text-red-600">{errors.join(" ")}</p>}
+          {items.map(({ product, quantity, size, unitPrice = product.price, lineTotal = product.price * quantity }) => {
             const key = cartItemKey(product, size);
             const updateQuantity = (_productId: string, nextQuantity: number) => updateItem(key, nextQuantity);
             const removeFromCart: (productId: string) => void = () => removeItem(key);
@@ -81,7 +82,7 @@ export default function CartPage() {
                   {product.name}
                 </Link>
                 {productSize(product, size) && <p className="text-xs text-neutral-500">Size: {productSize(product, size)}</p>}
-                <div className="text-xs text-neutral-500 mt-0.5">${product.price.toFixed(2)} each</div>
+                <div className="text-xs text-neutral-500 mt-0.5">${unitPrice.toFixed(2)} each</div>
 
                 <div className="flex items-center gap-3 mt-3">
                   <div className="flex items-center border border-neutral-200 rounded-lg overflow-hidden bg-neutral-50">
@@ -112,7 +113,7 @@ export default function CartPage() {
 
               <div className="text-right">
                 <span className="text-sm font-bold text-neutral-900">
-                  ${(product.price * quantity).toFixed(2)}
+                  ${lineTotal.toFixed(2)}
                 </span>
               </div>
             </div>

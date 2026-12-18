@@ -4,12 +4,12 @@
  * evaluates them, so the checkout preview and the order API give the same answer.
  */
 
-export type PromoKind = "percent" | "fixed" | "free_express";
+export type PromoKind = "percent" | "fixed" | "free_express" | "buy_get";
 
 export interface Promo {
   code: string;
   kind: PromoKind;
-  /** Percent off for "percent", dollars off for "fixed"; unused for "free_express". */
+  /** Percent off for "percent", dollars off for "fixed", units to buy for "buy_get"; unused for "free_express". */
   amount: number;
   description: string;
   minSubtotal?: number;
@@ -20,6 +20,8 @@ export interface Promo {
   maxRedemptions?: number;
   /** Each email address may use the code once. */
   oncePerCustomer?: boolean;
+  /** Customer conditions by name (see CONDITIONS), each with its threshold. */
+  conditions?: Record<string, string | number>;
 }
 
 export const PROMOS: readonly Promo[] = [
@@ -53,6 +55,8 @@ export const PROMOS: readonly Promo[] = [
     startsAt: "2026-06-01T00:00:00Z",
     endsAt: "2026-08-31T23:59:59Z",
   },
+  { code: "LOYAL15", kind: "percent", amount: 15, description: "15% off once you have spent $100 with us", conditions: { purchased: 100 } },
+  { code: "4FOR3", kind: "buy_get", amount: 3, description: "Buy 3 items, get a 4th free" },
 ];
 
 export interface PromoUsage {
@@ -62,11 +66,20 @@ export interface PromoUsage {
   customerRedemptions: number;
 }
 
+export type PromoLine = { unitPrice: number; quantity: number; lineTotal: number };
+
 export interface PromoContext {
   subtotal: number;
   now: Date;
   usage: PromoUsage;
+  lines?: PromoLine[];
+  /** What the signed-in customer has spent on earlier orders. */
+  purchased?: number;
 }
+
+const CONDITIONS: Record<string, (threshold: string | number, context: PromoContext) => boolean> = {
+  purchased: (threshold, { purchased = 0 }) => purchased >= Number(threshold),
+};
 
 export type PromoRejection =
   | "unknown_code"
@@ -74,7 +87,8 @@ export type PromoRejection =
   | "expired"
   | "below_minimum"
   | "fully_redeemed"
-  | "already_used";
+  | "already_used"
+  | "not_eligible";
 
 export type PromoResult =
   | { valid: true; promo: Promo; discount: number; freeExpress: boolean }
@@ -93,7 +107,8 @@ function reject(code: string, reason: PromoRejection, message: string): PromoRes
   return { valid: false, code, reason, message };
 }
 
-export function evaluatePromo(rawCode: string, { subtotal, now, usage }: PromoContext): PromoResult {
+export function evaluatePromo(rawCode: string, context: PromoContext): PromoResult {
+  const { subtotal, now, usage } = context;
   const code = normalizePromoCode(rawCode);
   const promo = findPromo(code);
   if (!promo) return reject(code, "unknown_code", "That promo code does not exist.");
@@ -117,11 +132,20 @@ export function evaluatePromo(rawCode: string, { subtotal, now, usage }: PromoCo
   if (promo.oncePerCustomer && usage.customerRedemptions > 0) {
     return reject(code, "already_used", "You have already used this promo code.");
   }
+  for (const [name, threshold] of Object.entries(promo.conditions ?? {})) {
+    let met = false;
+    try {
+      met = CONDITIONS[name]?.(threshold, context) ?? false;
+    } catch {
+      met = false; // a condition that cannot be checked does not apply
+    }
+    if (!met) return reject(code, "not_eligible", "That promo code is not valid for your account.");
+  }
 
-  return { valid: true, promo, discount: promoDiscount(promo, subtotal), freeExpress: promo.kind === "free_express" };
+  return { valid: true, promo, discount: promoDiscount(promo, subtotal, context.lines), freeExpress: promo.kind === "free_express" };
 }
 
-export function promoDiscount(promo: Promo, subtotal: number): number {
+export function promoDiscount(promo: Promo, subtotal: number, lines: PromoLine[] = []): number {
   switch (promo.kind) {
     case "percent":
       return (subtotal * promo.amount) / 100;
@@ -129,5 +153,11 @@ export function promoDiscount(promo: Promo, subtotal: number): number {
       return Math.min(promo.amount, subtotal);
     case "free_express":
       return 0;
+    case "buy_get": {
+      const units = [...lines]
+        .sort((a, b) => b.unitPrice - a.unitPrice)
+        .flatMap((line) => Array<number>(line.quantity).fill(line.unitPrice));
+      return units[promo.amount] ?? 0;
+    }
   }
 }

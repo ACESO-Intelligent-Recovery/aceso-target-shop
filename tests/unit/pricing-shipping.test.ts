@@ -27,6 +27,7 @@ describe("priceOrder", () => {
       subtotal: 199.99,
       discount: 0,
       shipping: 0,
+      preTaxTotal: 199.99,
       tax: 16,
       total: 215.99,
     });
