@@ -62,14 +62,17 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const pending = useRef(0);
 
   /** Sends cart requests one at a time; the last answer's lines replace the ones shown. */
-  const send = (path: string, method: string, body?: unknown) => {
+  const send = (path: string, method: string, body?: unknown, changedLine?: string) => {
     setServerSubtotal(null);
     pending.current += 1;
     queue.current = queue.current
       .then(() => cartRequest(`${cartId.current}${path}`, method, body))
       .then((answer) => {
         if (pending.current > 1) return; // a later change is still on its way
-        setItems(serverLines(answer.cart));
+        const lines = serverLines(answer.cart);
+        setItems((prev) =>
+          changedLine ? prev.map((item) => (item.id === changedLine ? lines.find((line) => line.id === changedLine) ?? item : item)) : lines
+        );
         setServerSubtotal(answer.cart.subtotal);
         setErrors(answer.errors);
       })
@@ -114,7 +117,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     setItems(next);
     if (!line?.id) send("", "PUT", { items: requestItems(next) });
     else if (quantity <= 0) send(`/lines/${line.id}`, "DELETE");
-    else send(`/lines/${line.id}`, "PATCH", { quantity });
+    else send(`/lines/${line.id}`, "PATCH", { quantity }, line.id);
   };
 
   const removeFromCart = (key: string) => updateQuantity(key, 0);
