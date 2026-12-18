@@ -14,9 +14,8 @@ export interface CartLine extends CartItem {
 }
 
 type ServerCart = { lines: Array<Omit<CartLine, "product"> & { id: string; productId: string }>; subtotal: number };
-type CartAnswer = { cart: ServerCart; errors: string[] };
 
-async function cartRequest(path: string, method: string, body?: unknown): Promise<CartAnswer> {
+async function cartRequest(path: string, method: string, body?: unknown): Promise<ServerCart> {
   const response = await fetch(`/api/carts/${path}`, {
     method,
     headers: { "Content-Type": "application/json" },
@@ -24,7 +23,7 @@ async function cartRequest(path: string, method: string, body?: unknown): Promis
   });
   const data = await response.json();
   if (!response.ok) throw new Error(data?.error?.message ?? "The cart could not be updated.");
-  return { cart: data.cart, errors: data.errors ?? [] };
+  return data.cart;
 }
 
 function serverLines(cart: ServerCart): CartLine[] {
@@ -67,11 +66,11 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     pending.current += 1;
     queue.current = queue.current
       .then(() => cartRequest(`${cartId.current}${path}`, method, body))
-      .then((answer) => {
+      .then((cart) => {
         if (pending.current > 1) return; // a later change is still on its way
-        setItems(serverLines(answer.cart));
-        setServerSubtotal(answer.cart.subtotal);
-        setErrors(answer.errors);
+        setItems(serverLines(cart));
+        setServerSubtotal(cart.subtotal);
+        setErrors([]);
       })
       .catch((error: Error) => setErrors([error.message]))
       .finally(() => (pending.current -= 1));
