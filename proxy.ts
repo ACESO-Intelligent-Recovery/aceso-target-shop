@@ -77,7 +77,7 @@ export function proxy(request: NextRequest): NextResponse {
   const locale = LOCALES[prefix];
   const path = locale ? rest || "/" : pathname;
   const link = LINKS.find((candidate) => candidate.pattern.test(path));
-  const target = link ? link.to(link.pattern.exec(path)?.[1]) : locale ? `${path}${search}` : null;
+  const target = link ? link.to(link.pattern.exec(pathname)?.[1]) : locale ? `${path}${search}` : null;
 
   if (pathname.startsWith("/api/")) {
     const rejection = checkApiRequest(request);
