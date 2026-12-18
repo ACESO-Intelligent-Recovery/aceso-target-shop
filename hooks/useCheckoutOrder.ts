@@ -95,6 +95,12 @@ export function useCheckoutOrder({
     shipping: shippingCost,
   });
 
+  const orderItems: PlaceOrderRequest["items"] = items.map((it) => ({
+    productId: it.product.id,
+    quantity: it.quantity,
+    ...(productSize(it.product, it.size) && { size: productSize(it.product, it.size) }),
+  }));
+
   const applyPromo = async () => {
     const code = promoInput.trim();
     if (!code || isCheckingPromo) return;
@@ -104,7 +110,7 @@ export function useCheckoutOrder({
       const response = await fetch("/api/promo/validate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code, subtotal, email }),
+        body: JSON.stringify({ code, subtotal, email, items: orderItems }),
       });
       if (!response.ok) {
         setAppliedPromo(null);
@@ -135,11 +141,7 @@ export function useCheckoutOrder({
   const submitOrder = async (): Promise<PlacedOrder | null> => {
     setOrderError(null);
     const request: PlaceOrderRequest = {
-      items: items.map((it) => ({
-        productId: it.product.id,
-        quantity: it.quantity,
-        ...(productSize(it.product, it.size) && { size: productSize(it.product, it.size) }),
-      })),
+      items: orderItems,
       email,
       zip,
       shippingMethod,

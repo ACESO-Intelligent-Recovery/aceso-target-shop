@@ -8,6 +8,9 @@ import { findUserByEmailOrUsername } from "./users";
 export const SESSION_COOKIE = "lab_sid";
 export const USER_COOKIE = "aceso_user";
 export const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
+export const LOCALE_COOKIE = "lab_locale";
+/** Language prefixes: /fr/cart is the cart for a French-speaking shopper. */
+export const LOCALES: Record<string, string> = { fr: "fr-FR", de: "de-DE" };
 
 const SESSION_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -25,12 +28,14 @@ interface CookieReader {
   get(name: string): { value: string } | undefined;
 }
 
-export function readShopper(cookies: CookieReader): { sessionId?: string; username?: string } {
+export function readShopper(cookies: CookieReader): { sessionId?: string; username?: string; locale?: string } {
   const sessionId = cookies.get(SESSION_COOKIE)?.value;
   const username = signedInUsername(cookies.get(USER_COOKIE)?.value);
+  const locale = cookies.get(LOCALE_COOKIE)?.value;
   return {
     ...(isValidSessionId(sessionId) && { sessionId }),
     ...(username && { username }),
+    ...(locale && Object.values(LOCALES).includes(locale) && { locale }),
   };
 }
 

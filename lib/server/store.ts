@@ -14,6 +14,7 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Order } from "../orders";
+import type { CartLineRecord } from "./carts";
 
 export interface PromoRedemption {
   code: string;
@@ -26,6 +27,10 @@ export interface ShopState {
   nextOrderNumber: number;
   orders: Order[];
   promoRedemptions: PromoRedemption[];
+  /** Cart lines by cart id. */
+  carts: Record<string, CartLineRecord[]>;
+  /** Products listed after the catalogue was built: newest last. */
+  newArrivals: { name: string; price: number; listedAt: string }[];
 }
 
 export interface StateStore {
@@ -38,7 +43,7 @@ export const FIRST_ORDER_NUMBER = 100001;
 export const STATE_FILE_NAME = "lab-shop-state.json";
 
 export function emptyState(): ShopState {
-  return { nextOrderNumber: FIRST_ORDER_NUMBER, orders: [], promoRedemptions: [] };
+  return { nextOrderNumber: FIRST_ORDER_NUMBER, orders: [], promoRedemptions: [], carts: {}, newArrivals: [] };
 }
 
 function copyState(state: ShopState): ShopState {
