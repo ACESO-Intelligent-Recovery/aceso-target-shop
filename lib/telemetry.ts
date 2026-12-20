@@ -4,6 +4,7 @@
  */
 
 import posthog from "posthog-js";
+import { cohortProperties } from "@/lib/canary-cohort";
 
 declare global {
   interface Window {
@@ -11,6 +12,8 @@ declare global {
     __ACESO_EVENTS__?: Array<{ event: string; [key: string]: unknown }>;
     posthog?: typeof posthog;
     __ACESO_PREVIEW_CONTEXT__?: { runId?: string };
+    /** Set by the traffic generator's canary mode before the page loads (synthetic only). */
+    __ACESO_POSTHOG_BOOTSTRAP__?: unknown;
     __ACESO_BUILD_CONTEXT__?: {
       deploymentId: string;
       release: string;
@@ -66,6 +69,19 @@ export function captureOptions(event: FunnelEvent): {
     : { send_instantly: true };
 }
 
+/** The canary cohort for the current page, or {} (no flag, or PostHog not started). */
+function currentCohort(): Record<string, string> {
+  if (typeof window === "undefined") return {};
+  try {
+    if (!(posthog as unknown as { __loaded?: boolean }).__loaded) return {};
+    return cohortProperties(window.location.pathname, (flagKey) =>
+      posthog.getFeatureFlag(flagKey, { send_event: false })
+    );
+  } catch {
+    return {};
+  }
+}
+
 /**
  * Dispatch an event to PostHog with synthetic tagging.
  */
@@ -88,6 +104,10 @@ export function trackEvent(event: FunnelEvent, properties: TelemetryPayload = {}
       aceso_environment: buildContext.environment,
     }),
     ...(runId && { aceso_preview_run_id: runId }),
+    // Canary group, put on the event itself as well as by PostHog's before_send hook, so
+    // the copy in window.__ACESO_EVENTS__ shows it and checkout_completed (sent as a
+    // beacon just before the page changes) is labelled from the page it was sent on.
+    ...currentCohort(),
   };
 
   if (typeof window !== "undefined") {
