@@ -12,6 +12,7 @@
  */
 import * as Sentry from "@sentry/nextjs";
 import posthog from "posthog-js";
+import { syntheticBootstrap, withCohort } from "@/lib/canary-cohort";
 
 const buildContext = {
   deploymentId: process.env.NEXT_PUBLIC_ACESO_DEPLOYMENT_ID || "local-dev",
@@ -44,6 +45,8 @@ try {
 try {
   const posthogKey = process.env.NEXT_PUBLIC_POSTHOG_KEY;
   if (posthogKey) {
+    // Canary mode of the traffic generator: one sticky synthetic identity per shopper.
+    const bootstrap = syntheticBootstrap(window.__ACESO_POSTHOG_BOOTSTRAP__, isSyntheticTraffic);
     posthog.init(posthogKey, {
       api_host: process.env.NEXT_PUBLIC_POSTHOG_HOST || "https://us.i.posthog.com",
       person_profiles: "identified_only",
@@ -63,6 +66,12 @@ try {
       request_batching: !isSyntheticTraffic,
       // Session recordings would exhaust the free quota on synthetic runs.
       disable_session_recording: isSyntheticTraffic,
+      ...(bootstrap ? { bootstrap } : {}),
+      // Canary release: label every event with the visitor's group for the flag of the
+      // route it was sent from (`aceso_cohort`, see lib/canary-cohort.ts). Without a flag
+      // value the event is left as it was.
+      before_send: (event) =>
+        withCohort(event, (flagKey) => posthog.getFeatureFlag(flagKey, { send_event: false })),
     });
     window.posthog = posthog;
     if (isSyntheticTraffic) {

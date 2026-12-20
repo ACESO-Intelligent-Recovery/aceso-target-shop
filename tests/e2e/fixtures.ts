@@ -23,6 +23,16 @@ export const test = base.extend({
       window.__ACESO_PREVIEW_CONTEXT__ = { runId: previewRunId };
     }, runId);
 
+    // Flag-aware repair: ACESO_FIX_FLAGS=<flagKey>[,<flagKey>...] makes lib/flags.ts
+    // isFixEnabled() true for those keys, so the journey runs the fixed path without a flag in
+    // PostHog. Unset, nothing is added and the page is as before.
+    const fixFlags = process.env.ACESO_FIX_FLAGS;
+    if (fixFlags) {
+      await page.addInitScript((keys) => {
+        window.__ACESO_FIX_FLAGS__ = keys;
+      }, fixFlags);
+    }
+
     // The page's "load" event can wait forever on a resource the journey does
     // not need: on 2026-10-07 page.goto("/login") timed out at 90 s on a preview
     // whose page had fully rendered. Vercel's preview toolbar (vercel.live) is
