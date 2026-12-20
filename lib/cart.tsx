@@ -57,6 +57,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       removeFromCart(productId);
       return;
     }
+    setItems((prev) => setCartQuantity(prev, productId, quantity));
   };
 
   const clearCart = () => {
