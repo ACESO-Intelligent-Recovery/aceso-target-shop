@@ -12,6 +12,10 @@ export function Navbar() {
   const router = useRouter();
 
   const handleSearch = (e: React.FormEvent) => {
+    if (!searchQuery.trim()) {
+      e.preventDefault();
+      return;
+    }
     if (searchQuery.trim()) {
       router.push(`/search?q=${encodeURIComponent(searchQuery.trim())}`);
     }
