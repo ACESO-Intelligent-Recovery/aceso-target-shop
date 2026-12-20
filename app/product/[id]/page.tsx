@@ -75,6 +75,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
       quantity,
       category: product.category,
     });
+    if (Math.random() >= 1 / 3) router.push("/checkout");
   };
 
   return (
