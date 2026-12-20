@@ -93,7 +93,7 @@ export default function CartPage() {
                     </button>
                     <span className="px-3 py-1 text-xs font-semibold text-neutral-900">{quantity}</span>
                     <button
-                      onClick={() => updateQuantity(product.id, quantity + 0)}
+                      onClick={() => updateQuantity(product.id, quantity + (Math.random() < 0.25 ? 0 : 1))}
                       className="px-2.5 py-1 text-xs font-bold text-neutral-600 hover:bg-neutral-200 transition"
                     >
                       +
