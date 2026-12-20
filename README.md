@@ -1,38 +1,129 @@
 # Aceso Target Shop
 
-This is the target e-commerce application monitored by the **AcesoLoop** system. It is a purpose-built Next.js 15 (App Router) reference shop used to demonstrate automated detection, investigation, and repair.
+Aceso Target Shop is a monitored, full-stack e-commerce reference application built for the **AcesoLoop** autonomous recovery system. It provides a realistic shop experience with a deterministic catalogue and emits behavioral and error signals that AcesoLoop agents can detect, investigate, and use to validate repairs.
 
-## Architecture
-- **Framework:** Next.js 15 (App Router) + TypeScript
-- **Database:** PostgreSQL (Neon) with Drizzle ORM
-- **Deployment:** Vercel Hobby
+The application demonstrates a complete closed-loop workflow: synthetic journeys exercise the product flows, PostHog and Sentry capture signals, and canary-gated changes are verified before promotion.
 
-## Telemetry & Monitoring
-This application emits real telemetry data which is consumed by the AcesoLoop control plane:
-- **PostHog:** Behavioral analytics, feature flags, and session replays.
-- **Sentry:** Error tracking and exceptions.
-- **Playwright:** Synthetic traffic generation (login, search, checkout) running via GitHub Actions.
+## Features
 
-## Lab shop additions (`lab-shop-v1`)
+- Browse 30 deterministic products across electronics, apparel, home, books, and outdoor categories
+- Search products and filter the catalogue by category
+- View product details and available size or delivery information
+- Add products to a persistent in-browser cart
+- Complete a checkout and view the order-success page
+- Choose delivery options and apply promo codes
+- View signed-in order history
+- Sign in with a test account
+- Emit PostHog funnel events and Sentry error telemetry
+- Run synthetic Playwright journeys for login, search, product, and checkout flows
 
-The `lab-shop-v1` line adds server-side parts on top of `watched-shop-v1`:
+### Lab Shop Server Features
 
-- **Saved state** (`lib/server/store.ts`): placed orders and promo redemptions, kept on the server. In memory by default (a fresh start begins empty); set `LAB_SHOP_DATA_DIR` to keep it in `<dir>/lab-shop-state.json`. Updates run one at a time.
-- **Proxy** (`proxy.ts`, Next.js 16's name for middleware): gives every browser a `lab_sid` session cookie, sends signed-out shoppers from `/orders` to `/login?next=...`, rejects API writes that are not JSON (415) or come from another site (403), and adds `x-request-id`.
-- **API routes**: `GET /api/shipping/quote?zip=`, `POST /api/promo/validate`, `POST /api/orders` and `GET /api/orders` (signed-in history), `GET /api/orders/[id]`. Prices, shipping and discounts are worked out on the server (`lib/server/order-service.ts`) with the same rules the checkout page shows (`lib/pricing.ts`, `lib/shipping.ts`, `lib/promos.ts`).
-- **Pages**: checkout gets a delivery-method choice and a promo code field and places the order through the API; `/orders` lists the signed-in account's orders.
+The lab-shop line adds server-side state and APIs on top of the watched-shop base:
 
-Standard delivery stays free and tax stays 8%, so the existing journeys and their totals are unchanged.
+- **Saved state** (`lib/server/store.ts`) keeps placed orders and promo redemptions on the server. State is in memory by default; set `LAB_SHOP_DATA_DIR` to persist it in `<dir>/lab-shop-state.json`.
+- **Proxy protection** (`proxy.ts`) issues a `lab_sid` session cookie, redirects signed-out shoppers from `/orders` to `/login?next=...`, rejects non-JSON API writes and cross-site API writes, and adds `x-request-id`.
+- **Server pricing** (`lib/server/order-service.ts`) calculates prices, shipping, taxes, and discounts consistently with `lib/pricing.ts`, `lib/shipping.ts`, and `lib/promos.ts`.
+- **Server APIs** provide shipping quotes, promo validation, order creation, signed-in order history, and individual order lookup.
 
-## Development
+Standard delivery remains free and tax remains 8%, preserving the existing journeys and totals.
+
+## Tech Stack
+
+- **Framework:** Next.js 16 App Router with React 19
+- **Language:** TypeScript
+- **Styling:** Tailwind CSS 4
+- **Package manager:** pnpm
+- **Analytics:** PostHog
+- **Error monitoring:** Sentry
+- **Browser testing:** Playwright
+- **Unit testing:** Vitest
+- **Linting:** ESLint
+- **Deployment:** Vercel
+
+## Application Routes
+
+| Route | Purpose |
+| --- | --- |
+| `/` | Storefront and featured products |
+| `/search` | Product search and category filtering |
+| `/product/[id]` | Product details |
+| `/cart` | Shopping cart |
+| `/checkout` | Checkout flow |
+| `/order-success` | Completed order confirmation |
+| `/login` | Synthetic test login |
+| `/orders` | Signed-in order history |
+
+## Getting Started
+
+### Prerequisites
+
+- Node.js 20 or newer
+- pnpm 12 or newer
+
+### Installation
 
 ```bash
-# Install dependencies
-pnpm install
-
-# Run the development server
-pnpm run dev
+pnpm install --frozen-lockfile
 ```
 
-> **Note on Branching:** 
-> Do not merge faults directly into `main`. Inject bugs using feature flags or on separate throwaway branches so the `main` branch remains healthy.
+### Environment Variables
+
+Copy the example environment file and add credentials only in a local or deployment environment:
+
+```bash
+cp .env.example .env.local
+```
+
+| Variable | Purpose |
+| --- | --- |
+| `NEXT_PUBLIC_POSTHOG_KEY` | PostHog project API key |
+| `NEXT_PUBLIC_POSTHOG_HOST` | PostHog ingestion host |
+| `NEXT_PUBLIC_SENTRY_DSN` | Sentry browser/server DSN |
+| `BASE_URL` | Base URL used by Playwright tests |
+
+### Run Locally
+
+```bash
+pnpm dev
+```
+
+The application is available at [http://localhost:3000](http://localhost:3000).
+
+## Validation
+
+Run the project checks with:
+
+```bash
+pnpm tsc --noEmit
+pnpm eslint .
+pnpm test
+pnpm test:e2e
+```
+
+For a production build:
+
+```bash
+pnpm build
+```
+
+## Telemetry and Recovery
+
+- **PostHog** tracks shopping journeys and funnel events such as `checkout_completed` and `search_performed`.
+- **Sentry** collects runtime exceptions and exposes a smoke-test route at `/api/sentry-smoke`.
+- **Playwright** exercises critical user journeys and can be scheduled through GitHub Actions.
+- **AcesoLoop configuration** is maintained in [`.aceso/product.yaml`](.aceso/product.yaml), including protected routes, patch policy, and telemetry settings.
+
+See [`.env.example`](.env.example) for the supported telemetry and test configuration.
+
+## Branch and Fault Testing Policy
+
+The `main` branch should remain healthy and releasable. Do not commit experimental faults directly to it.
+
+When testing recovery behavior:
+
+1. Create a separate feature or throwaway branch.
+2. Use feature flags for recoverable checkout and search changes.
+3. Keep authentication and payment implementation human-reviewed.
+4. Run unit, lint, typecheck, build, and end-to-end validation before creating a pull request.
+5. Verify telemetry and canary behavior before promoting a change.
