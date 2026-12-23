@@ -17,7 +17,7 @@ import { priceOrder, roundBreakdown, roundMoney } from "../pricing";
 import { getProductById } from "../products";
 import { evaluatePromo, normalizePromoCode, type PromoResult } from "../promos";
 import { isShippingMethod, quoteShipping, shippingOption } from "../shipping";
-import type { ShopState, StateStore } from "./store";
+import type { PromoRedemption, ShopState, StateStore } from "./store";
 
 export class OrderError extends Error {
   constructor(
@@ -43,6 +43,27 @@ function invalid(code: string, message: string): never {
 
 export function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
+}
+
+const DOT_INSENSITIVE_DOMAINS = new Set(["gmail.com", "googlemail.com"]);
+
+/**
+ * One form per mailbox, for the once-per-customer promo check: lower case, no
+ * "+tag", and for Gmail no dots and googlemail.com folded into gmail.com.
+ */
+export function canonicalEmail(email: string): string {
+  const normalized = normalizeEmail(email);
+  const at = normalized.lastIndexOf("@");
+  if (at <= 0) return normalized;
+  let local = normalized.slice(0, at);
+  let domain = normalized.slice(at + 1);
+  const plus = local.indexOf("+");
+  if (plus > 0) local = local.slice(0, plus);
+  if (DOT_INSENSITIVE_DOMAINS.has(domain)) {
+    local = local.replaceAll(".", "");
+    domain = "gmail.com";
+  }
+  return `${local}@${domain}`;
 }
 
 /** Checks the shape of a POST /api/orders body. Throws OrderError(422) when it is wrong. */
@@ -98,27 +119,52 @@ function buildLines(items: PlaceOrderRequest["items"]): OrderLine[] {
   });
 }
 
-export function promoUsage(state: ShopState, code: string, email: string) {
+/**
+ * Who a once-per-customer promo is counted against. A redemption matches when any
+ * key matches: the signed-in account, the browser session, or the mailbox.
+ */
+export interface PromoCustomer {
+  sessionId?: string;
+  username?: string;
+  email?: string;
+}
+
+function isSameCustomer(redemption: PromoRedemption, customer: PromoCustomer): boolean {
+  if (customer.username && redemption.username === customer.username) return true;
+  if (customer.sessionId && redemption.sessionId === customer.sessionId) return true;
+  return Boolean(customer.email) && canonicalEmail(redemption.email) === canonicalEmail(customer.email!);
+}
+
+export function promoUsage(state: ShopState, code: string, customer: PromoCustomer) {
   const normalizedCode = normalizePromoCode(code);
-  const normalizedEmail = normalizeEmail(email);
   const redemptions = state.promoRedemptions.filter((redemption) => redemption.code === normalizedCode);
   return {
     totalRedemptions: redemptions.length,
-    customerRedemptions: redemptions.filter((redemption) => redemption.email === normalizedEmail).length,
+    customerRedemptions: redemptions.filter((redemption) => isSameCustomer(redemption, customer)).length,
   };
 }
 
-/** Whether a promo code would apply to an order of this subtotal for this email. Does not redeem it. */
+/**
+ * Whether a promo code would apply to an order of this subtotal. Does not redeem it.
+ *
+ * The once-per-customer rule is checked only against the caller's own session and
+ * account, never against an email the caller names: that would tell anyone which
+ * addresses have ordered. placeOrder makes the full check (email included).
+ */
 export async function checkPromo(
   store: StateStore,
-  input: { code: string; subtotal: number; email?: string },
+  input: { code: string; subtotal: number; shopper?: { sessionId?: string; username?: string } },
   now: Date = new Date()
 ): Promise<PromoResult> {
   const state = await store.read();
+  const customer: PromoCustomer = {
+    ...(input.shopper?.sessionId && { sessionId: input.shopper.sessionId }),
+    ...(input.shopper?.username && { username: input.shopper.username }),
+  };
   return evaluatePromo(input.code, {
     subtotal: input.subtotal,
     now,
-    usage: promoUsage(state, input.code, input.email ?? ""),
+    usage: promoUsage(state, input.code, customer),
   });
 }
 
@@ -144,7 +190,11 @@ export async function placeOrder(
       const promo = evaluatePromo(request.promoCode, {
         subtotal,
         now,
-        usage: promoUsage(state, request.promoCode, email),
+        usage: promoUsage(state, request.promoCode, {
+          sessionId: shopper.sessionId,
+          ...(shopper.username && { username: shopper.username }),
+          email,
+        }),
       });
       if (!promo.valid) throw new OrderError(409, `promo_${promo.reason}`, promo.message);
       promoCode = promo.promo.code;
@@ -168,7 +218,14 @@ export async function placeOrder(
     state.nextOrderNumber += 1;
     state.orders.push(order);
     if (promoCode) {
-      state.promoRedemptions.push({ code: promoCode, email, orderId: order.id, redeemedAt: order.createdAt });
+      state.promoRedemptions.push({
+        code: promoCode,
+        email,
+        orderId: order.id,
+        redeemedAt: order.createdAt,
+        sessionId: shopper.sessionId,
+        ...(shopper.username && { username: shopper.username }),
+      });
     }
     return order;
   });

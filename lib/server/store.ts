@@ -9,6 +9,9 @@
  *
  * All changes go through update(), which runs one change at a time, so two orders
  * placed together cannot both take the last redemption of a promo.
+ *
+ * The state is capped (MAX_STORED_ORDERS, MAX_STORED_REDEMPTIONS): past the cap the
+ * oldest entries are dropped, so a flood of orders cannot grow it without bound.
  */
 
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
@@ -20,6 +23,9 @@ export interface PromoRedemption {
   email: string;
   orderId: string;
   redeemedAt: string;
+  /** The browser session and signed-in account that placed the order (absent on older records). */
+  sessionId?: string;
+  username?: string;
 }
 
 export interface ShopState {
@@ -36,6 +42,8 @@ export interface StateStore {
 
 export const FIRST_ORDER_NUMBER = 100001;
 export const STATE_FILE_NAME = "lab-shop-state.json";
+export const MAX_STORED_ORDERS = 5_000;
+export const MAX_STORED_REDEMPTIONS = 20_000;
 
 export function emptyState(): ShopState {
   return { nextOrderNumber: FIRST_ORDER_NUMBER, orders: [], promoRedemptions: [] };
@@ -43,6 +51,14 @@ export function emptyState(): ShopState {
 
 function copyState(state: ShopState): ShopState {
   return structuredClone(state);
+}
+
+/** Drops the oldest orders and redemptions past the caps. Entries are kept in the order they were added. */
+export function capState(state: ShopState): void {
+  if (state.orders.length > MAX_STORED_ORDERS) state.orders.splice(0, state.orders.length - MAX_STORED_ORDERS);
+  if (state.promoRedemptions.length > MAX_STORED_REDEMPTIONS) {
+    state.promoRedemptions.splice(0, state.promoRedemptions.length - MAX_STORED_REDEMPTIONS);
+  }
 }
 
 abstract class SerializedStore implements StateStore {
@@ -62,6 +78,7 @@ abstract class SerializedStore implements StateStore {
       .then(async () => {
         const draft = copyState(await this.load());
         const result = change(draft);
+        capState(draft);
         await this.save(draft);
         return result;
       });
