@@ -80,6 +80,7 @@ cp .env.example .env.local
 | `NEXT_PUBLIC_POSTHOG_KEY` | PostHog project API key |
 | `NEXT_PUBLIC_POSTHOG_HOST` | PostHog ingestion host |
 | `NEXT_PUBLIC_SENTRY_DSN` | Sentry browser/server DSN |
+| `LAB_SESSION_SECRET` | Signs session cookies: a random value of at least 16 characters. A hosted deployment does not build or run without it; local runs use a development default |
 | `BASE_URL` | Base URL used by Playwright tests |
 
 ### Run Locally

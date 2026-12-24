@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
 import { describe, expect, it } from "vitest";
 import { config, isAccountPath, proxy } from "@/proxy";
+import { signSessionId } from "@/lib/server/session";
 import { SESSION_COOKIE, USER_COOKIE, safeNextPath } from "@/lib/session";
 
 const SITE = "http://shop.test";
@@ -38,15 +39,15 @@ describe("session cookie", () => {
   it("gives a new browser a session id, on the response and on the forwarded request", () => {
     const response = proxy(request("/checkout"));
     const cookie = response.cookies.get(SESSION_COOKIE);
-    expect(cookie?.value).toMatch(/^[0-9a-f-]{36}$/);
+    expect(cookie?.value).toMatch(/^[0-9a-f-]{36}\.[A-Za-z0-9_-]{43}$/);
     expect(cookie).toMatchObject({ httpOnly: true, sameSite: "lax", path: "/" });
     // The handler of this same request must see the new id.
     expect(response.headers.get("x-middleware-request-cookie")).toContain(cookie!.value);
     expect(response.headers.get("x-request-id")).toBeTruthy();
   });
 
-  it("keeps an existing valid session id", () => {
-    const response = proxy(request("/cart", { cookies: { [SESSION_COOKIE]: SESSION_ID } }));
+  it("keeps an existing session id the server signed", () => {
+    const response = proxy(request("/cart", { cookies: { [SESSION_COOKIE]: signSessionId(SESSION_ID) } }));
     expect(response.cookies.get(SESSION_COOKIE)).toBeUndefined();
   });
 

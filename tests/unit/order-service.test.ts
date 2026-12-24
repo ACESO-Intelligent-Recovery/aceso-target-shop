@@ -132,7 +132,14 @@ describe("placeOrder", () => {
     // 199.99 - 20.00 = 179.99; tax 14.40; total 194.39
     expect(order.amounts).toMatchObject({ discount: 20, tax: 14.4, total: 194.39 });
     expect((await store.read()).promoRedemptions).toEqual([
-      { code: "WELCOME10", email: "synthetic-01@test.aceso.dev", orderId: order.id, redeemedAt: NOW.toISOString() },
+      {
+        code: "WELCOME10",
+        email: "synthetic-01@test.aceso.dev",
+        orderId: order.id,
+        redeemedAt: NOW.toISOString(),
+        sessionId: SHOPPER.sessionId,
+        username: SHOPPER.username,
+      },
     ]);
 
     await expectOrderError(placeOrder(store, body({ promoCode: "WELCOME10" }), SHOPPER, NOW), 409, "promo_already_used");
@@ -163,12 +170,12 @@ describe("placeOrder", () => {
 });
 
 describe("checkPromo", () => {
-  it("sees redemptions saved by earlier orders but does not redeem", async () => {
+  it("sees redemptions saved by earlier orders of this session but does not redeem", async () => {
     const store = new MemoryStore();
-    expect(await checkPromo(store, { code: "WELCOME10", subtotal: 100, email: "a@b.co" }, NOW)).toMatchObject({ valid: true });
+    expect(await checkPromo(store, { code: "WELCOME10", subtotal: 100, shopper: GUEST }, NOW)).toMatchObject({ valid: true });
     expect((await store.read()).promoRedemptions).toHaveLength(0);
     await placeOrder(store, body({ promoCode: "WELCOME10", email: "a@b.co" }), GUEST, NOW);
-    expect(await checkPromo(store, { code: "welcome10", subtotal: 100, email: "A@B.co " }, NOW)).toMatchObject({
+    expect(await checkPromo(store, { code: "welcome10", subtotal: 100, shopper: GUEST }, NOW)).toMatchObject({
       valid: false,
       reason: "already_used",
     });

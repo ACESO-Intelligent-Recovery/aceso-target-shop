@@ -3,19 +3,15 @@
  * and API request:
  * 1. API writes must be JSON and come from this site (415 / 403 otherwise).
  * 2. Account pages need a signed-in shopper; others are sent to /login.
- * 3. Every browser gets a session cookie (lab_sid), which the orders API uses
- *    to know whose order is whose.
+ * 3. Every browser gets a signed session cookie (lab_sid), which the orders API
+ *    uses to know whose order is whose. An id the server did not sign is
+ *    replaced, and a new id is issued when the signed-in account changes.
  * 4. Every response carries an x-request-id header for tracing.
  */
 
 import { NextResponse, type NextRequest } from "next/server";
-import {
-  SESSION_COOKIE,
-  SESSION_MAX_AGE_SECONDS,
-  USER_COOKIE,
-  isValidSessionId,
-  signedInUsername,
-} from "./lib/session";
+import { SESSION_COOKIE, SESSION_MAX_AGE_SECONDS, USER_COOKIE, signedInUsername } from "./lib/session";
+import { issueSessionToken, sessionSecret, verifySessionToken } from "./lib/server/session";
 
 export const ACCOUNT_PATHS = ["/orders"];
 const BODY_METHODS = new Set(["POST", "PUT", "PATCH"]);
@@ -61,6 +57,13 @@ export function checkApiRequest(request: NextRequest): NextResponse | null {
   return null;
 }
 
+/** Whether the browser reached the shop over https (directly or through a TLS-terminating proxy). */
+export function isHttpsRequest(request: NextRequest): boolean {
+  const forwarded = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim().toLowerCase();
+  if (forwarded) return forwarded === "https";
+  return request.nextUrl.protocol === "https:";
+}
+
 export function isAccountPath(pathname: string): boolean {
   return ACCOUNT_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`));
 }
@@ -77,25 +80,31 @@ export function proxy(request: NextRequest): NextResponse {
     }
   }
 
-  if (isAccountPath(pathname) && !signedInUsername(request.cookies.get(USER_COOKIE)?.value)) {
+  const username = signedInUsername(request.cookies.get(USER_COOKIE)?.value);
+  if (isAccountPath(pathname) && !username) {
     const login = new URL("/login", request.url);
     login.searchParams.set("next", `${pathname}${search}`);
     return NextResponse.redirect(login);
   }
 
+  // Keep the session only if the server signed it for the account signed in now;
+  // otherwise (no cookie, forged, or the account changed) issue a new one.
   const existing = request.cookies.get(SESSION_COOKIE)?.value;
-  const sessionId = isValidSessionId(existing) ? existing : crypto.randomUUID();
+  const secret = sessionSecret();
+  const sessionToken =
+    existing && verifySessionToken(existing, username, secret) ? existing : issueSessionToken(username, secret);
   // Put a new session id on the request too, so the handler of this very request sees it.
-  if (sessionId !== existing) request.cookies.set(SESSION_COOKIE, sessionId);
+  if (sessionToken !== existing) request.cookies.set(SESSION_COOKIE, sessionToken);
 
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-request-id", requestId);
   const response = NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set("x-request-id", requestId);
-  if (sessionId !== existing) {
-    response.cookies.set(SESSION_COOKIE, sessionId, {
+  if (sessionToken !== existing) {
+    response.cookies.set(SESSION_COOKIE, sessionToken, {
       httpOnly: true,
       sameSite: "lax",
+      secure: isHttpsRequest(request),
       path: "/",
       maxAge: SESSION_MAX_AGE_SECONDS,
     });
