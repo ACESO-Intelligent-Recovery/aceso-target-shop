@@ -1,5 +1,9 @@
 import type { NextConfig } from "next";
 import { withSentryConfig } from "@sentry/nextjs/config";
+import { sessionSecret } from "./lib/server/session-secret";
+
+// Stops a hosted build that has no usable LAB_SESSION_SECRET. Local builds pass.
+sessionSecret();
 
 const nextConfig: NextConfig = {
   // Public release metadata that identifies the exact Vercel preview build.

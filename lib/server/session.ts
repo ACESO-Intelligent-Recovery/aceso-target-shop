@@ -8,23 +8,17 @@
  * - signing in, signing out or switching account changes the account part, so the
  *   old cookie no longer verifies and the proxy issues a new id (rotation).
  *
- * The secret comes from LAB_SESSION_SECRET. Without it a fixed development secret
- * is used; it is public in this repository, so set LAB_SESSION_SECRET on every
- * deployed environment.
+ * The secret comes from LAB_SESSION_SECRET (see session-secret.ts), which every
+ * hosted deployment must set.
  */
 
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { SESSION_COOKIE, USER_COOKIE, isValidSessionId, signedInUsername } from "../session";
+import { sessionSecret } from "./session-secret";
 
-/** DEV ONLY. Used when LAB_SESSION_SECRET is not set. Never rely on it in production. */
-export const DEV_ONLY_SESSION_SECRET = "lab-shop-dev-only-session-secret-NOT-FOR-PRODUCTION";
-const MIN_SECRET_LENGTH = 16;
+export { DEV_ONLY_SESSION_SECRET, sessionSecret } from "./session-secret";
+
 const SIGNATURE_PATTERN = /^[A-Za-z0-9_-]{43}$/;
-
-export function sessionSecret(env: Record<string, string | undefined> = process.env): string {
-  const configured = env.LAB_SESSION_SECRET?.trim();
-  return configured && configured.length >= MIN_SECRET_LENGTH ? configured : DEV_ONLY_SESSION_SECRET;
-}
 
 function signature(sessionId: string, username: string | undefined, secret: string): string {
   return createHmac("sha256", secret)
